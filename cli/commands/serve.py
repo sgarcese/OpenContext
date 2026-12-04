@@ -188,9 +188,13 @@ async def _run_server(config: dict, port: int) -> None:
         "\n1. Go to Settings -> Connectors (or Customize -> Connectors on claude.ai)"
     )
     console.print("2. Click 'Add custom connector'")
-    console.print(f"3. Enter a name ({server_name}) and URL: {base_url}")
     console.print(
-        "\nNote: Localhost works with Claude Desktop only (web needs a deployed URL)."
+        f"3. Enter a name ({server_name}) and a public HTTPS URL ending in /mcp"
+    )
+    console.print(
+        "\nNote: connectors connect from Anthropic's servers and cannot reach"
+        " localhost.\nOpen a tunnel first, e.g.:"
+        f" cloudflared tunnel --url http://localhost:{port}"
     )
     console.print("\n" + "=" * 50)
     console.print("\nTest with:")

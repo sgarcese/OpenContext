@@ -96,7 +96,7 @@ opencontext serve --config path/to/config.yaml
 | `--port` | `8000` | Port to listen on |
 | `--config` | `config.yaml` | Path to config file |
 
-The server starts at `http://localhost:<port>/mcp`. Use it with Claude Desktop (via Claude Connectors), `opencontext test --url`, or any HTTP client. Logs are written to stdout at the level set in `config.yaml`.
+The server starts at `http://localhost:<port>/mcp`. Use it with `opencontext test --url`, the MCP Inspector, or any HTTP client. Claude custom connectors cannot reach `localhost`; see [Testing](TESTING.md) for the tunnel option. Logs are written to stdout at the level set in `config.yaml`.
 
 ---
 

@@ -104,9 +104,9 @@ Connect using **Claude Connectors** (same steps on both Claude.ai and Claude Des
 
 1. Go to **Settings** → **Connectors** (or **Customize** → **Connectors** on claude.ai)
 2. Click **Add custom connector**
-3. Enter a name (e.g. "OpenContext Local") and URL: `http://localhost:8000/mcp`
+3. Enter a name (e.g. "OpenContext Local") and the public HTTPS URL of your server, ending in `/mcp`
 
-**Note:** Local servers (`localhost`) only work with Claude Desktop, since the connection runs from your machine. For Claude.ai (web), use the MCP Inspector or deploy to production first (see below).
+**Note:** A custom connector connects from Anthropic's servers, not from your machine, so it cannot reach `localhost` — on Claude Desktop as well as on claude.ai. To use a local server with Claude, give it a public HTTPS address with a tunnel, for example `cloudflared tunnel --url http://localhost:8000`, and enter the tunnel URL followed by `/mcp`. Anyone who has that URL can reach the server while the tunnel is open, so close it when you finish. To test without Claude, use the MCP Inspector.
 
 ### 4. Verify
 
