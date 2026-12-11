@@ -66,6 +66,93 @@ class TestValidateSinglePlugin:
 
 
 # ---------------------------------------------------------------------------
+# ${NAME} placeholders at deploy time
+# ---------------------------------------------------------------------------
+
+
+class TestExpandConfigForDeploy:
+    def test_returns_same_object_without_placeholders(self):
+        from cli.commands.deploy import _expand_config_for_deploy
+
+        config = {"plugins": {"ckan": {"enabled": True}}}
+        assert _expand_config_for_deploy(config, "aws") is config
+        assert _expand_config_for_deploy(config, "gcp") is config
+
+    def test_expands_from_deployer_environment(self, monkeypatch):
+        from cli.commands.deploy import _expand_config_for_deploy
+
+        monkeypatch.setenv("SOCRATA_APP_TOKEN", "real-token")
+        config = {"plugins": {"socrata": {"app_token": "${SOCRATA_APP_TOKEN}"}}}
+
+        result = _expand_config_for_deploy(config, "aws")
+
+        assert result["plugins"]["socrata"]["app_token"] == "real-token"
+        assert config["plugins"]["socrata"]["app_token"] == "${SOCRATA_APP_TOKEN}"
+
+    def test_missing_variable_exits(self, monkeypatch):
+        from cli.commands.deploy import _expand_config_for_deploy
+
+        monkeypatch.delenv("SOCRATA_APP_TOKEN", raising=False)
+        config = {"plugins": {"socrata": {"app_token": "${SOCRATA_APP_TOKEN}"}}}
+
+        with pytest.raises((SystemExit, click.exceptions.Exit)):
+            _expand_config_for_deploy(config, "aws")
+
+    def test_placeholders_on_gcp_exit(self, monkeypatch):
+        from cli.commands.deploy import _expand_config_for_deploy
+
+        monkeypatch.setenv("SOCRATA_APP_TOKEN", "real-token")
+        config = {"plugins": {"socrata": {"app_token": "${SOCRATA_APP_TOKEN}"}}}
+
+        with pytest.raises((SystemExit, click.exceptions.Exit)):
+            _expand_config_for_deploy(config, "gcp")
+
+
+class TestStageConfigForTerraform:
+    def test_copies_file_unchanged_without_placeholders(self, tmp_path):
+        from cli.commands.deploy import _stage_config_for_terraform
+
+        project_root = tmp_path / "project"
+        terraform_dir = tmp_path / "terraform"
+        project_root.mkdir()
+        terraform_dir.mkdir()
+        original = "# a comment\nserver_name: Test\n"
+        (project_root / "config.yaml").write_text(original)
+        config = {"server_name": "Test"}
+
+        _stage_config_for_terraform(config, config, project_root, terraform_dir)
+
+        assert (terraform_dir / "config.yaml").read_text() == original
+
+    def test_writes_resolved_values_with_placeholders(self, tmp_path):
+        import yaml
+
+        from cli.commands.deploy import _stage_config_for_terraform
+
+        project_root = tmp_path / "project"
+        terraform_dir = tmp_path / "terraform"
+        project_root.mkdir()
+        terraform_dir.mkdir()
+        config = {
+            "server_name": "Test",
+            "plugins": {"socrata": {"enabled": True, "app_token": "${TOKEN}"}},
+            "aws": {"lambda_memory": 512},
+        }
+        (project_root / "config.yaml").write_text(yaml.dump(config))
+        resolved = {
+            "server_name": "Test",
+            "plugins": {"socrata": {"enabled": True, "app_token": "real: #token"}},
+            "aws": {"lambda_memory": 512},
+        }
+
+        _stage_config_for_terraform(config, resolved, project_root, terraform_dir)
+
+        staged = yaml.safe_load((terraform_dir / "config.yaml").read_text())
+        assert staged == resolved
+        assert "${TOKEN}" in (project_root / "config.yaml").read_text()
+
+
+# ---------------------------------------------------------------------------
 # _parse_plan_summary
 # ---------------------------------------------------------------------------
 

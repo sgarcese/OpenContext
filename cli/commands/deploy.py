@@ -10,6 +10,7 @@ from zipfile import ZipFile
 
 import questionary
 import typer
+import yaml
 from rich.table import Table
 
 from cli.commands.validate import run_checks as _run_validate_checks
@@ -29,6 +30,8 @@ from cli.utils import (
     run_cmd_stream_capture,
     select_workspace,
 )
+from core.config_env import expand_env_placeholders, find_env_placeholders
+from core.validators import ConfigurationError
 
 
 def _validate_single_plugin(config: dict) -> str:
@@ -53,6 +56,58 @@ def _validate_single_plugin(config: dict) -> str:
         )
         raise typer.Exit(1)
     return enabled[0]
+
+
+def _expand_config_for_deploy(config: dict, cloud: str) -> dict:
+    """Fill ``${NAME}`` placeholders from the deployer's environment.
+
+    The deployed function does not have these variables, so they are resolved
+    here, before Terraform reads the configuration. Returns *config* itself
+    when it holds no placeholder.
+    """
+    placeholders = find_env_placeholders(config)
+    if not placeholders:
+        return config
+
+    if cloud != "aws":
+        names = ", ".join(sorted({name for _, name in placeholders}))
+        console.print(
+            f"[red]config.yaml uses environment placeholders ({names}).[/red]\n"
+            "They are only resolved for AWS deployments: on GCP, Terraform reads "
+            "config.yaml directly and would deploy the placeholder text.\n"
+            "Replace the placeholders with values before deploying to GCP."
+        )
+        raise typer.Exit(1)
+
+    try:
+        return expand_env_placeholders(config)
+    except ConfigurationError as exc:
+        console.print(f"[red]Invalid config:[/red] {exc}")
+        raise typer.Exit(1)
+
+
+def _stage_config_for_terraform(
+    config: dict, deploy_config: dict, project_root: Path, terraform_dir: Path
+) -> None:
+    """Put the configuration Terraform will read into *terraform_dir*.
+
+    Without placeholders this is a plain copy of config.yaml. With placeholders
+    the resolved configuration is written instead, so the deployed function
+    receives real values.
+    """
+    target = terraform_dir / "config.yaml"
+    if deploy_config is config:
+        shutil.copy2(project_root / "config.yaml", target)
+        return
+
+    target.write_text(
+        yaml.safe_dump(deploy_config, sort_keys=False, allow_unicode=True)
+    )
+    names = ", ".join(sorted({name for _, name in find_env_placeholders(config)}))
+    console.print(
+        f"[green]Resolved from environment:[/green] {names} "
+        "(values are stored in the deployed configuration and Terraform state)"
+    )
 
 
 def _package_lambda(project_root: Path) -> Path:
@@ -209,6 +264,7 @@ def deploy(
 
     config = load_config()
     plugin_name = _validate_single_plugin(config)
+    deploy_config = _expand_config_for_deploy(config, cloud)
     console.print(
         f"[green]Plugin:[/green] {plugin_name}   [green]Cloud:[/green] {cloud}"
     )
@@ -228,7 +284,7 @@ def deploy(
     )
     if cloud == "aws":
         shutil.copy2(zip_path, terraform_dir / terraform_zip_name)
-        shutil.copy2(project_root / "config.yaml", terraform_dir / "config.yaml")
+        _stage_config_for_terraform(config, deploy_config, project_root, terraform_dir)
 
     # Re-run full validation once deployment artifact exists.
     console.print("\n[bold]Running full validation with deployment artifact...[/bold]")

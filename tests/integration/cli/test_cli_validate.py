@@ -151,6 +151,85 @@ class TestRunChecksHappyPath:
 
 
 # ---------------------------------------------------------------------------
+# run_checks — ${NAME} placeholders
+# ---------------------------------------------------------------------------
+
+
+class TestRunChecksEnvPlaceholders:
+    @staticmethod
+    def _run(tmp_path, cloud="aws"):
+        """Run the checks on a config whose token is a placeholder.
+
+        Everything else is set up to pass, so the result reflects the
+        placeholder check alone.
+        """
+        from cli.commands.validate import run_checks
+
+        config = {
+            "plugins": {
+                "socrata": {
+                    "enabled": True,
+                    "base_url": "https://www.datos.gov.co",
+                    "app_token": "${SOCRATA_APP_TOKEN}",
+                }
+            }
+        }
+        (tmp_path / "config.yaml").write_text(yaml.dump(config))
+
+        tf_dir = tmp_path / "terraform" / cloud
+        tf_dir.mkdir(parents=True)
+        (tf_dir / "staging.tfvars").write_text('lambda_name = "test-mcp"\n')
+        (tf_dir / ".terraform").mkdir()
+
+        aws_identity = json.dumps(
+            {"Account": "123456789012", "Arn": "arn:aws:iam::123:user/test"}
+        )
+        iam_sim = json.dumps(
+            {
+                "EvaluationResults": [
+                    {"EvalActionName": action, "EvalDecision": "allowed"}
+                    for action in (
+                        "lambda:CreateFunction",
+                        "lambda:UpdateFunctionCode",
+                        "apigateway:POST",
+                        "iam:CreateRole",
+                    )
+                ]
+            }
+        )
+
+        def fake_run(args, **kwargs):
+            cmd = args[0] if args else ""
+            if cmd == "terraform" and "--version" in args:
+                return subprocess.CompletedProcess(args, 0, "Terraform v1.7.0\n", "")
+            if cmd == "terraform" and "validate" in args:
+                return subprocess.CompletedProcess(args, 0, "{}", "")
+            if cmd == "aws" and "get-caller-identity" in args:
+                return subprocess.CompletedProcess(args, 0, aws_identity, "")
+            if cmd == "aws" and "simulate-principal-policy" in args:
+                return subprocess.CompletedProcess(args, 0, iam_sim, "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with (
+            patch("cli.commands.validate.get_project_root", return_value=tmp_path),
+            patch("cli.commands.validate.get_terraform_dir", return_value=tf_dir),
+            patch("cli.commands.validate.subprocess.run", side_effect=fake_run),
+        ):
+            return run_checks("staging", cloud=cloud)
+
+    def test_passes_when_variable_is_set(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("SOCRATA_APP_TOKEN", "real-token")
+
+        assert self._run(tmp_path) is True
+
+    def test_fails_and_names_variable_when_missing(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.delenv("SOCRATA_APP_TOKEN", raising=False)
+
+        assert self._run(tmp_path) is False
+        assert "SOCRATA_APP_TOKEN" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
 # run_checks — multiple plugins enabled fails
 # ---------------------------------------------------------------------------
 

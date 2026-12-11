@@ -12,6 +12,18 @@ OpenContext includes built-in plugins for CKAN, ArcGIS Hub, Socrata, and Opendat
 
 Not sure which plugin to use? Check your portal's URL or "About" page, or look for the platform logo.
 
+## Credentials and `${NAME}` placeholders
+
+Any string value in `config.yaml` can refer to an environment variable with the braced form `${NAME}`, for example `app_token: "${SOCRATA_APP_TOKEN}"`. This keeps tokens and API keys out of the file.
+
+- **Only `${NAME}` is expanded.** A bare `$NAME` is left as written.
+- **Local server:** `opencontext serve` fills the placeholders from your shell environment when it loads `config.yaml`.
+- **AWS deployments:** `opencontext deploy` fills them from the environment of the person deploying, before Terraform reads the configuration. The deployed function does not need the variables.
+- **GCP deployments:** placeholders are not resolved. `opencontext deploy --cloud gcp` stops if it finds one; use literal values there.
+- **A variable that is not set is an error.** `serve`, `deploy` and `validate` name the variable and the config key that refers to it, and nothing is sent with the placeholder text.
+
+A resolved value is stored in the deployed configuration and in Terraform state, exactly as a token pasted into `config.yaml` is today. Treat both as sensitive.
+
 ---
 
 ## CKAN Plugin
