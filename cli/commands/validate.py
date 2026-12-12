@@ -10,6 +10,7 @@ import yaml
 from rich.table import Table
 
 from cli.utils import console, get_project_root, get_terraform_dir, normalize_cloud
+from core.config_env import find_env_placeholders, find_missing_env_vars
 
 app = typer.Typer()
 
@@ -112,6 +113,37 @@ def run_checks(
         checks.append(
             ("Plugin config valid", False, "Skipped — fix plugin selection first")
         )
+
+    # 3b. ${NAME} placeholders can be resolved (only reported when present)
+    placeholders = find_env_placeholders(config)
+    if placeholders:
+        missing = find_missing_env_vars(config)
+        if missing:
+            checks.append(
+                (
+                    "Config placeholders resolved",
+                    False,
+                    "Not set: " + ", ".join(f"{name} ({key})" for key, name in missing),
+                )
+            )
+        elif cloud != "aws":
+            checks.append(
+                (
+                    "Config placeholders resolved",
+                    False,
+                    "Placeholders are only resolved for AWS deployments; "
+                    "use literal values on GCP",
+                )
+            )
+        else:
+            names = sorted({name for _, name in placeholders})
+            checks.append(
+                (
+                    "Config placeholders resolved",
+                    True,
+                    f"Set in this environment: {', '.join(names)}",
+                )
+            )
 
     # 4. terraform/<cloud>/{env}.tfvars exists
     tfvars_path = terraform_dir / f"{env}.tfvars"

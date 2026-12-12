@@ -58,6 +58,40 @@ class TestLoadConfig:
         with pytest.raises(typer.Exit):
             _load_config(str(tmp_path / "nonexistent.yaml"))
 
+    def test_expands_env_placeholder(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("SOCRATA_APP_TOKEN", "real-token")
+        path = tmp_path / "config.yaml"
+        path.write_text(
+            yaml.dump(
+                {
+                    "plugins": {
+                        "socrata": {
+                            "enabled": True,
+                            "app_token": "${SOCRATA_APP_TOKEN}",
+                        }
+                    }
+                }
+            )
+        )
+
+        cfg, _ = _load_config(str(path))
+
+        assert cfg["plugins"]["socrata"]["app_token"] == "real-token"
+
+    def test_missing_env_variable_raises_exit(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("SOCRATA_APP_TOKEN", raising=False)
+        path = tmp_path / "config.yaml"
+        path.write_text(
+            yaml.dump({"plugins": {"socrata": {"app_token": "${SOCRATA_APP_TOKEN}"}}})
+        )
+
+        with pytest.raises(typer.Exit):
+            _load_config(str(path))
+
 
 # ---------------------------------------------------------------------------
 # _derive_server_name

@@ -52,11 +52,12 @@ opencontext test --url http://localhost:8000/mcp
 ## Method 2: Claude (Connectors)
 
 1. Connect via Claude Connectors (see [Getting Started](GETTING_STARTED.md))
-2. Add a custom connector with URL: `http://localhost:8000/mcp`
-3. Enable the connector in your conversation (click "+" → Connectors → toggle on)
-4. Ask Claude to search your data or list available tools
+2. Open a tunnel to the local server: `cloudflared tunnel --url http://localhost:8000`
+3. Add a custom connector with the tunnel URL followed by `/mcp`
+4. Enable the connector in your conversation (click "+" → Connectors → toggle on)
+5. Ask Claude to search your data or list available tools
 
-**Note:** Localhost only works with Claude Desktop. For Claude.ai (web), use MCP Inspector or deploy first.
+**Note:** A custom connector connects from Anthropic's servers, not from your machine, so it cannot reach `localhost` — on Claude Desktop as well as on claude.ai. To use a local server with Claude, give it a public HTTPS address with a tunnel, for example `cloudflared tunnel --url http://localhost:8000`, and enter the tunnel URL followed by `/mcp`. Anyone who has that URL can reach the server while the tunnel is open, so close it when you finish. To test without Claude, use the MCP Inspector.
 
 ---
 

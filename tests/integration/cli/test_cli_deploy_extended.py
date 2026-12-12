@@ -183,6 +183,74 @@ class TestDeployFullFlow:
     @patch("cli.commands.deploy.select_workspace")
     @patch("cli.commands.deploy.run_cmd_stream_capture")
     @patch("cli.commands.deploy.questionary")
+    def test_deploy_stages_resolved_placeholders_for_terraform(
+        self,
+        mock_q,
+        mock_stream_capture,
+        mock_select,
+        mock_copy,
+        mock_package,
+        mock_load_tfvars,
+        mock_load_config,
+        mock_init,
+        mock_config_exists,
+        mock_tf_dir,
+        mock_root,
+        mock_validate,
+        mock_tty,
+        tmp_path,
+        monkeypatch,
+    ):
+        import yaml
+
+        from cli.commands.deploy import deploy
+
+        monkeypatch.setenv("SOCRATA_APP_TOKEN", "real-token")
+        project_root = tmp_path / "project"
+        terraform_dir = tmp_path / "terraform"
+        project_root.mkdir()
+        terraform_dir.mkdir()
+        mock_root.return_value = project_root
+        mock_tf_dir.return_value = terraform_dir
+        (terraform_dir / "staging.tfvars").write_text('lambda_name = "test"\n')
+
+        mock_load_config.return_value = {
+            "plugins": {
+                "socrata": {"enabled": True, "app_token": "${SOCRATA_APP_TOKEN}"}
+            }
+        }
+        mock_load_tfvars.return_value = {"custom_domain": ""}
+        zip_mock = MagicMock()
+        zip_mock.name = "lambda-deployment.zip"
+        mock_package.return_value = zip_mock
+        mock_stream_capture.return_value = (
+            0,
+            "Plan: 1 to add, 0 to change, 0 to destroy.",
+        )
+        # Stop at the confirmation prompt: the config is staged before it.
+        mock_q.confirm.return_value.ask.return_value = False
+
+        try:
+            deploy(env="staging")
+        except (SystemExit, click.exceptions.Exit):
+            pass
+
+        staged = yaml.safe_load((terraform_dir / "config.yaml").read_text())
+        assert staged["plugins"]["socrata"]["app_token"] == "real-token"
+
+    @patch("cli.commands.deploy.require_tty")
+    @patch("cli.commands.deploy._run_validate_checks", return_value=True)
+    @patch("cli.commands.deploy.get_project_root")
+    @patch("cli.commands.deploy.get_terraform_dir")
+    @patch("cli.commands.deploy.ensure_config_exists")
+    @patch("cli.commands.deploy.ensure_terraform_init")
+    @patch("cli.commands.deploy.load_config")
+    @patch("cli.commands.deploy.load_tfvars")
+    @patch("cli.commands.deploy._package_lambda")
+    @patch("cli.commands.deploy.shutil.copy2")
+    @patch("cli.commands.deploy.select_workspace")
+    @patch("cli.commands.deploy.run_cmd_stream_capture")
+    @patch("cli.commands.deploy.questionary")
     def test_deploy_cancelled_by_user(
         self,
         mock_q,
