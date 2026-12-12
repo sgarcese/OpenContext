@@ -19,6 +19,10 @@
 #   3. Deploy each fork separately
 #
 # See docs/ARCHITECTURE.md for details.
+#
+# Credentials: a value written as "${NAME}" is replaced with the environment
+# variable NAME by `opencontext serve` and by AWS deployments. If the variable
+# is not set, the command stops and names it. See docs/BUILT_IN_PLUGINS.md.
 
 ---
 # Server metadata

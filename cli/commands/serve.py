@@ -15,10 +15,11 @@ import yaml
 from aiohttp import web
 
 from cli.utils import console
+from core.config_env import expand_env_placeholders
 from core.logging_utils import configure_json_logging
 from core.mcp_server import MCPServer
 from core.plugin_manager import PluginManager
-from core.validators import get_logging_config
+from core.validators import ConfigurationError, get_logging_config
 
 app = typer.Typer()
 
@@ -32,7 +33,12 @@ def _load_config(config_path: str) -> tuple[dict, Path]:
         console.print(f"[red]Config file not found:[/red] {resolved}")
         raise typer.Exit(1)
     with open(resolved) as f:
-        return yaml.safe_load(f), resolved
+        loaded = yaml.safe_load(f)
+    try:
+        return expand_env_placeholders(loaded), resolved
+    except ConfigurationError as exc:
+        console.print(f"[red]Invalid config:[/red] {exc}")
+        raise typer.Exit(1)
 
 
 def _derive_server_name(config: dict) -> str:
