@@ -414,8 +414,7 @@ class TestQueryData:
             params = call_args[1]["json"]
             assert params["resource_id"] == "resource-123"
             assert params["limit"] == 50
-            assert params["filters[status]"] == "Open"
-            assert params["filters[category]"] == "311"
+            assert params["filters"] == {"status": "Open", "category": "311"}
 
 
 class TestExecuteTool:

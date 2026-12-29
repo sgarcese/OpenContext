@@ -848,12 +848,11 @@ Supports: count(*), sum(), avg(), min(), max(), stddev()
         Returns:
             List of data records
         """
-        params = {"resource_id": resource_id, "limit": limit}
+        params: Dict[str, Any] = {"resource_id": resource_id, "limit": limit}
 
-        # Convert filters to CKAN filter format
+        # datastore_search takes every filter in one object, keyed by column name
         if filters:
-            for field, value in filters.items():
-                params[f"filters[{field}]"] = value
+            params["filters"] = filters
 
         response = await self._call_ckan_api("datastore_search", params)
         return response.get("result", {}).get("records", [])
