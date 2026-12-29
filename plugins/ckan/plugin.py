@@ -129,6 +129,19 @@ def _clamp(value: Any, default: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, n))
 
 
+def _resource_name(resource: Dict[str, Any]) -> Any:
+    """Return ``name``, or the translated name when a portal leaves it null.
+
+    Portals running ckanext-fluent keep names in ``name_translated``, by
+    language. English comes first, then any language that is filled in.
+    """
+    name = resource.get("name")
+    translated = resource.get("name_translated")
+    if name or not isinstance(translated, dict):
+        return name
+    return translated.get("en") or next(filter(None, translated.values()), None)
+
+
 def _validate_identifier(name: str) -> str:
     """Validate that ``name`` is a safe SQL identifier.
 
@@ -1182,7 +1195,7 @@ Supports: count(*), sum(), avg(), min(), max(), stddev()
         if resources:
             lines.append(f"Resources ({len(resources)}):")
             for i, resource in enumerate(resources[:max_resources], 1):
-                res_name = self.portal_line(resource.get("name"), default="Unnamed")
+                res_name = self.portal_line(_resource_name(resource), default="Unnamed")
                 res_id = self.safe_id(resource.get("id"))
                 res_format = self.portal_line(
                     resource.get("format"), max_len=40, default="unknown"

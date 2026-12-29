@@ -1232,6 +1232,35 @@ class TestFormatDataset:
         assert "URL: (external: unparseable host)" in out
         assert "javascript:" not in out
 
+    def test_resource_name_falls_back_to_translated_name(self, plugin):
+        """Portals running ckanext-fluent can leave ``name`` null."""
+        out = plugin._format_dataset(
+            {
+                "resources": [
+                    {
+                        "format": "CSV",
+                        "name": None,
+                        "name_translated": {"en": "Property Assessment FY2024"},
+                    },
+                    {
+                        "format": "CSV",
+                        "name": None,
+                        "name_translated": {"en": "", "fr": "Evaluation 2023"},
+                    },
+                    {
+                        "format": "CSV",
+                        "name": "Given name",
+                        "name_translated": {"en": "Other name"},
+                    },
+                    {"format": "CSV", "name": None, "name_translated": None},
+                ]
+            }
+        )
+        assert "1. Property Assessment FY2024 (CSV)" in out
+        assert "2. Evaluation 2023 (CSV)" in out
+        assert "3. Given name (CSV)" in out
+        assert "4. Unnamed (CSV)" in out
+
     def test_max_resources_truncation(self, plugin):
         out = plugin._format_dataset(BOSTON_DATASET, max_resources=1)
         assert "Resources (3):" in out
